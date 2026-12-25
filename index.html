@@ -53,7 +53,7 @@ canvas{width:100%;display:block;direction:ltr;border-radius:18px;margin:6px 0}
 #who{text-align:center;font-weight:800;font-size:1.4rem;margin-bottom:10px}
 #fpin{width:150px;text-align:center;font-size:1.4rem;background:#0e0b0c;color:var(--ink);border:1px solid var(--red);border-radius:8px;-webkit-user-select:text;user-select:text}
 #jail{flex-direction:column;gap:20px;position:fixed;inset:0;z-index:20;background:#140205;display:flex;align-items:center;justify-content:center;text-align:center;white-space:pre-line;font-weight:800;font-size:1.6rem;padding:24px}
-#pin{width:150px;font-size:1.4rem;text-align:center;letter-spacing:.3em;background:#0e0b0c;color:var(--ink);border:1px solid var(--red);border-radius:8px;-webkit-user-select:text;user-select:text}
+#recpin,#pin{width:150px;font-size:1.4rem;text-align:center;letter-spacing:.3em;background:#0e0b0c;color:var(--ink);border:1px solid var(--red);border-radius:8px;-webkit-user-select:text;user-select:text}
 #bad{width:100%;text-align:center;color:var(--red)}
 </style>
 </head>
@@ -136,7 +136,7 @@ try{player=localStorage.getItem('a7name')||'';sec=Object.assign(sec,JSON.parse(l
 function car(){const b=E[S.cur],[n,x,c,t]=S.cur==6?[3,3,3,3]:(S.up[S.cur]||[0,0,0,0]);return{...b,a:b.a*(1+.1*n)*(1+.06*x),pay:b.pay*(1+.12*n),top:b.top*(1+.03*t),gb:x,cool:c,tire:t}}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 let temp=70,playing=false,running=false,v=0,rpm=850,g=0,gas=0,brake=0,clutch=0,stalled=false,crank=0,cool=0,msgT=0,was=0;
-const T=()=>L[S.lang],fmt=n=>'$'+Math.floor(n).toLocaleString('en-US');
+const T=()=>L[S.lang],fmt=n=>{if(n<1e12)return'$'+Math.floor(n).toLocaleString('en-US');let k=0;n/=1e12;while(n>=1000&&k<3){n/=1000;k++}return'$'+n.toFixed(1)+['T','Qa','Qi','Sx'][k]};
 const say=t=>{$('msg').textContent=t;msgT=1.8};
 
 let ac,src,gain,lp,whine,wg,an,wave;
@@ -176,8 +176,8 @@ function step(dt){
  const e=car(),gm=e.top*RATIO[g],x=rpm/e.red,open=S.mode==1&&clutch,dead=S.dead[S.cur];
  cool-=dt;msgT-=dt;if(msgT<0)$('msg').textContent='';
  const curve=Math.max(.45,1-1.3*(x-.7)**2),lim=rpm>=e.red*.985;
- let acc=gas&&!dead&&!lim&&!open&&!stalled&&cool<=0?e.a*curve*(e.top/gm)**.6:0;
- acc-=e.a*.6*v*v/(e.top*e.top)+1.5+(brake?90+20*e.tire:0)+(!open&&v>gm*1.03?40:0);
+ let acc=gas&&!dead&&!lim&&!open&&!stalled&&cool<=0?gas*e.a*curve*(e.top/gm)**.6:0;
+ acc-=e.a*.6*v*v/(e.top*e.top)+1.5+brake*(90+25*e.brk)+(!open&&v>gm*1.03?40:0);
  v=Math.max(0,v+acc*dt);
  if(S.mode==1&&!clutch&&g>1&&v<e.top*RATIO[g-2]*.4&&!stalled){stalled=true;say(T().stall)}
  let t=stalled||dead?0:open?(gas?e.red:850):Math.max(850,v/gm*e.red,g==0&&gas?e.red*.45:0);
@@ -185,11 +185,11 @@ function step(dt){
  if(rpm>e.red*.975&&gas&&Math.random()<.2)rpm-=280;
  if(!S.mode){if(rpm>e.red*.93&&gas)shift(1);else if(g>0&&v<e.top*RATIO[g-1]*.6)shift(-1)}
  if(was&&!gas&&rpm>e.red*.55){pop();pop()}was=gas;
- const i=S.cur,heat=i!=6&&gas&&!dead&&!stalled?9*x*x*x*(e.sc?1.15:1)*(1-.18*e.cool):0;
+ const i=S.cur,heat=i!=6&&gas&&!dead&&!stalled?gas*9*x*x*x*(e.sc?1.15:1)*(1-.18*e.cool):0;
  temp=i==6?temp+(72+22*x-temp)*Math.min(1,dt):Math.max(70,temp+(heat-.04*(temp-70)-(gas?0:2))*dt);
  const over=temp>115;
  if(!dead){
-  if(!over)S.cash+=i==6?v/3.6*dt*1e9:v*e.pay*BONUS[S.mode]*dt;
+  if(!over)S.cash+=boss?v/3.6*dt*5e14:v*e.pay*BONUS[S.mode]*dt;
   else say(S.lang=='ar'?'حرارة عالية! ارفع رجلك عن البنزين':'Overheating! Lift off the gas');
   const d=v*dt/3600;S.km[i]=(S.km[i]||0)+d;S.worn[i]=(S.worn[i]||0)+(i==6?0:d*(1-.15*e.tire)+(over?2*dt:0));
   if(S.worn[i]>=120){S.dead[i]=1;S.own=S.own.filter(n=>n!=i);ui();save();say(S.lang=='ar'?'المكينة انتهت وما تتصلح':'Engine destroyed. It cannot be repaired')}
@@ -270,7 +270,7 @@ function ui(){
   if(i==6&&!boss)return;
   const b=document.createElement('button'),own=S.own.includes(i);
   b.className=i==S.cur?'sel':'';
-  b.innerHTML=`<b>${t.n[i]}<br><small>${RANK[S.lang][i]} | ${i==6?'$1B/m':fmt(e.pay*3600)+'/km'}</small></b><span dir="ltr">${own?(i==S.cur?'✔':t.use):(S.dead[i]?(S.lang=='ar'?'منتهية، جديدة ':'Dead, new ')+fmt(e.price):fmt(e.price))}</span>`;
+  b.innerHTML=`<b>${t.n[i]}<br><small>${RANK[S.lang][i]} | ${i==6?'$500T/m':fmt(e.pay*3600)+'/km'}</small></b><span dir="ltr">${own?(i==S.cur?'✔':t.use):(S.dead[i]?(S.lang=='ar'?'منتهية، جديدة ':'Dead, new ')+fmt(e.price):fmt(e.price))}</span>`;
   b.onclick=()=>{
    if(!S.own.includes(i)){if(S.cash<e.price)return say(t.need+fmt(e.price-S.cash));S.cash-=e.price;S.own.push(i);S.km[i]=S.worn[i]=0;delete S.up[i];delete S.dead[i];temp=70;say(e.sc?t.night:t.got)}
    S.cur=i;g=0;v=0;stalled=false;load();ui();save();
@@ -309,7 +309,7 @@ function profile(isBoss){
  save();boss=isBoss;KEY=boss?'a7boss':'a7';
  const lang=S.lang,mode=S.mode;let d={};try{d=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
  S=Object.assign(fresh(),d,{lang,mode});
- if(boss){if(!S.own.includes(6))S.own.push(6);S.cur=6}
+ if(boss){S.own=E.map((_,i)=>i);S.dead={};S.cur=6}
  g=0;v=0;temp=70;stalled=false;
 }
 $('boss').onclick=()=>{$('lockbox').hidden=!$('lockbox').hidden};
@@ -384,34 +384,155 @@ const me=db.doc('players/'+uid);
 let ready=false,made=false,busy=false,sig='',beat=0,rows=[],shown='',lastFree=0,err='';
 try{lastFree=+localStorage.getItem('a7free')||0}catch(e){}
 me.onSnapshot(s=>{ready=true;made=s.exists;const d=s.exists&&s.data();
- if(d&&d.free>lastFree){lastFree=d.free;try{localStorage.setItem('a7free',lastFree)}catch(e){}sec={stage:0,tries:0,until:0,ban:''};keep();kicked()}},off);
+ if(d&&d.cmd>lastFree){lastFree=d.cmd;try{localStorage.setItem('a7free',lastFree)}catch(e){}sec={stage:0,tries:0,until:d.until||0,ban:d.ban||''};keep();kicked()}},off);
 db.collection('players').onSnapshot(q=>{rows=q.docs.map(d=>({...d.data(),id:d.id}));render()},off);
 async function send(){
  const now=Date.now(),s=[player,sec.until,sec.ban].join('|');
  if(!ready||busy||!player||document.hidden||(s==sig&&now-beat<30000))return;
- busy=true;const data={name:player,seen:now,until:sec.until,ban:sec.ban};
+ busy=true;const data={name:player,seen:now,until:sec.until,ban:sec.ban,...(boss?{}:{km:S.total||0,earned:S.earned||0})};
  try{await(made?me.update(data):me.set(data));made=true;sig=s;beat=now}catch(e){beat=now;sig=s;off()}
  busy=false;
 }
 function render(){
- const now=Date.now(),out=rows.filter(r=>r.until>now);
- const on=rows.filter(r=>now-r.seen<75000&&!(r.until>now)),names=on.map(r=>r.name).join('، ');
+ window.ROWS=rows;
+ const now=Date.now(),on=rows.filter(r=>now-r.seen<75000&&!(r.until>now)),names=on.map(r=>r.name).join('، ');
  $('count').textContent=on.length;$('note').textContent=boss?names:'';
  admin.hidden=!boss;if(!boss)return;
- const key=out.map(r=>r.id+r.until+r.name).join()+err+names;if(key==shown&&admin.firstChild)return;shown=key;
+ const key=rows.map(r=>r.id+r.until+r.name).join()+err+names;if(key==shown&&admin.firstChild)return;shown=key;
  admin.textContent='';
- const add=(tag,t,f)=>{const el=document.createElement(tag);el.textContent=t;if(f)el.onclick=f;admin.appendChild(el)};
- add('button','📊 الموجودين الحين ('+on.length+')',openLive);
- add('b','داخلين الحين: '+(names||'ما فيه أحد'));
- add('b',out.length?'المطرودين والمشطوبين':'ما فيه أحد مطرود');
- for(const r of out)add('button',r.name+' | '+(r.ban?'مشطوب':'مطرود مؤقتاً')+' | فك',async()=>{
-  try{
-   if(!bossApp.auth().currentUser){const pw=prompt('كلمة سر المخرج (Firebase)');if(!pw)return;await bossApp.auth().signInWithEmailAndPassword('boss@al7blany.com',pw)}
-   await bossApp.firestore().doc('players/'+r.id).update({free:Date.now(),until:0,ban:''});err=''}catch(e){err='ما انفك، تأكد من كلمة السر';render()}});
- if(err)add('b',err);
+ const add=(p,tag,t,f)=>{const el=document.createElement(tag);el.textContent=t;if(f)el.onclick=f;p.appendChild(el);return el};
+ add(admin,'button','📊 الموجودين الحين ('+on.length+')',openLive);
+ add(admin,'b','تحكم باللاعبين');
+ const cmd=async(r,until,ban)=>{try{
+  if(!bossApp.auth().currentUser){const pw=prompt('كلمة سر المخرج (Firebase)');if(!pw)return;await bossApp.auth().signInWithEmailAndPassword('boss@al7blany.com',pw)}
+  await bossApp.firestore().doc('players/'+r.id).update({cmd:Date.now(),until,ban});err=''}catch(e){err='ما تم، تأكد من كلمة السر';render()}};
+ for(const r of rows){
+  const box=add(admin,'div','');box.className='card';
+  add(box,'div',r.name+(r.until>now?(r.ban?' | ⛔ محظور':' | ⏳ مطرود'):''));
+  add(box,'button','طرد ٥ دقايق',()=>cmd(r,Date.now()+3e5,''));
+  add(box,'button','حظر دائم',()=>cmd(r,Date.now()+3e12,r.name));
+  add(box,'button','فك',()=>cmd(r,0,''));
+ }
+ if(err)add(admin,'b',err);
 }
 setInterval(()=>{send();render()},2000);
+
 })();
 </script>
+<style>
+body,#hello,#studio{background:#000!important}
+button{background:#0d0d10;border:1px solid #26262c;border-radius:14px}
+.deck{background:#08080a;border:1px solid #222;border-radius:24px}
+.pedal{background:linear-gradient(to top,#ff1f2d var(--p,0%),#111116 var(--p,0%))!important;border:1px solid #3a3a42;border-radius:18px;box-shadow:none}
+#gas{height:190px}.pedal.on{border-color:#ff1f2d;box-shadow:0 0 18px #ff1f2d88;transform:none}
+#ups{grid-template-columns:repeat(3,1fr)!important}
+body.boss,body.boss #studio{background:radial-gradient(circle at 50% 0,#3a2a00,#000 60%)!important}
+.sheet{position:fixed;inset:0;z-index:12;background:#000;overflow:auto;padding:calc(20px + env(safe-area-inset-top,0px)) 14px;display:grid;gap:8px;align-content:start;text-align:center}
+.card{border:1px solid #26262c;border-radius:14px;padding:10px}
+</style>
+<script>
+[[5,7400,195,30,4,6e3],[6,7300,240,38,50,9e4],[6,8800,280,46,700,1.5e6],[12,7600,350,68,80000,3e8],[16,7000,420,90,600000,8e9]].forEach(([c,red,top,a,pay,price])=>E.push({c,red,top,a,pay,price,sc:price>1e8}));
+Object.assign(E[6],{top:900,a:420,red:9500,sc:true});
+L.ar.n.push('٥ سلندر تيربو','V6 تيربو مزدوج','بوكسر ٦ سلندر','W12 الملكي','W16 الإعصار');
+L.en.n.push('Turbo 5','Twin-turbo V6','Flat 6','Royal W12','Hurricane W16');
+RANK.ar.push('هاوي+','محترف','خبير+','أسطوري+','خارق');RANK.en.push('Amateur+','Pro','Expert+','Legend+','Hyper');
+[[4,7800,190,30,3,4e3],[4,8200,230,36,25,5e4],[4,9000,290,46,500,8e5],[6,9400,310,50,6000,1.5e7],[8,7600,360,66,120000,6e8],[4,9500,400,80,400000,4e9]].forEach(([c,red,top,a,pay,price])=>E.push({c,red,top,a,pay,price,sc:price>1e8}));
+L.ar.n.push('٤ سلندر مبرمج ستيج ١','٤ سلندر تيربو ستيج ٢','٤ سلندر ستيج ٣','روتري مبرمج','V8 مبرمج','٤ سلندر الأسطوري');
+L.en.n.push('Tuned 4 Stage 1','Turbo 4 Stage 2','4 Stage 3','Tuned rotary','Tuned V8','Legend 4');
+RANK.ar.push('هاوي','محترف','محترف+','خبير','خارق','أسطوري');RANK.en.push('Amateur','Pro','Pro+','Expert','Hyper','Legend');
+const MED=[[50,'🥉',1e5],[200,'🥈',5e6],[500,'🥇',1e8],[1500,'💎',1e9],[5000,'👑',2e10]];
+const medals=km=>MED.filter(m=>km>=m[0]).map(m=>m[1]).join('');
+function init(){
+ if(S.total==null)S.total=Object.values(S.km).reduce((a,b)=>a+b,0);
+ if(S.earned==null)S.earned=S.cash+S.own.reduce((a,i)=>a+E[i].price,0);
+ if(S.med==null)S.med=0;
+}
+const oldStep=step;
+step=function(dt){
+ init();const before=S.cash;oldStep(dt);if(boss)return;
+ S.total+=v*dt/3600;if(S.cash>before)S.earned+=S.cash-before;
+ const m=MED[S.med];if(m&&S.total>=m[0]){S.med++;S.cash+=m[2];S.earned+=m[2];save();say(m[1]+' +'+fmt(m[2]))}
+};
+const lv=i=>{if(boss)return i==6?[5,5,5,5,5,5]:[3,3,4,3,3,5];const u=S.up[i]||[];return[0,1,2,3,4,5].map(k=>u[k]||0)};
+car=function(){const b=E[S.cur],[n,x,c,t,k,q]=lv(S.cur),d=S.cur==6;return{...b,a:b.a*(1+.1*n)*(1+.06*x)*(d?1:.4*(1+.2*q)),pay:b.pay*(1+.12*n),top:d?900:b.top*(1+.03*t),gb:Math.min(x,3),cool:Math.min(c,4),tire:Math.min(t,3),brk:k}};
+
+cv.height=420*dpr;
+draw=function(){
+ const e=car(),x=Math.min(1,rpm/e.red),col=x>.88?'#ff1f2d':'#fff';
+ c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle='#000';c.fillRect(0,0,600,420);
+ for(let i=0;i<48;i++){const a=Math.PI*(.8+1.4*i/48),on=i/48<x;
+  c.strokeStyle=on?(i>40?'#ff1f2d':i>30?'#ff8a1f':'#f4f4f6'):'#1b1b20';c.lineWidth=on?34:26;
+  c.beginPath();c.arc(300,250,205,a,a+.065);c.stroke()}
+ text(Math.round(v),300,255,150,col);text('KM/H',300,290,22,'#77777f');
+ text(stalled?'OFF':'D'+(g+1),300,345,48,'#ff1f2d');text(Math.round(rpm)+' RPM',300,130,26,'#aaa');
+ const life=S.dead[S.cur]?0:Math.max(0,100-(S.worn[S.cur]||0)/1.2);
+ const bar=(X,label,f,clr)=>{text(label,X+75,385,22);c.fillStyle='#1b1b20';c.fillRect(X,395,150,7);c.fillStyle=clr;c.fillRect(X,395,150*Math.max(0,Math.min(1,f)),7)};
+ bar(20,'TEMP '+Math.round(temp)+'°',(temp-70)/60,temp>115?'#ff1f2d':'#3df0ff');
+ bar(225,((boss?0:S.total)||0).toFixed(1)+' km',(MED[S.med]?S.total/MED[S.med][0]:1),'#ffd21f');
+ bar(430,'LIFE '+Math.ceil(life)+'%',life/100,life<25?'#ff1f2d':'#3dff6e');
+};
+
+// دواسات: مكان وقوة اللمس يحددون العمق، وترتفع تدريجياً
+function pedal(id,set){
+ const b=$(id);let want=0,val=0,t;
+ const aim=ev=>{const r=b.getBoundingClientRect(),p=ev.pressure;want=ev.pointerType=='touch'&&p>0&&p!=.5&&p<1?Math.min(1,.2+p):Math.max(.25,Math.min(1,(ev.clientY-r.top)/r.height+.15))};
+ const run=()=>{val+=Math.max(-.2,Math.min(.06,want-val));set(val);b.style.setProperty('--p',Math.round(val*100)+'%');if(!want&&val<=0){clearInterval(t);t=0}};
+ b.onpointerdown=ev=>{b.setPointerCapture(ev.pointerId);aim(ev);b.classList.add('on');if(!t)t=setInterval(run,30)};
+ b.onpointermove=ev=>{if(want)aim(ev)};
+ b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>{want=0;b.classList.remove('on')};
+}
+pedal('gas',x=>gas=x);pedal('brake',x=>brake=x);
+
+const UP=[['🔧 المكينة',3],['⚙️ القير',3],['❄️ التبريد',4],['🛞 التواير',3],['🛑 البريك',3],['🚀 التسارع',5]];
+const COOL=['هواء','رديتر ألمنيوم','مبرد زيت','تبريد مائي','نيتروجين'];
+const oldUi=ui;
+ui=function(){
+ init();oldUi();
+ document.body.classList.toggle('boss',boss);
+ document.querySelector('#hello h1').innerHTML='al7blany<small>CAR</small>';
+ $('g1').textContent='🏁 Al7blany Car';
+ const order=E.map((e,i)=>i).filter(i=>boss||i!=6);
+ [...$('shop').children].forEach((b,k)=>b.style.order=order[k]==6?99:Math.log10(E[order[k]].price+10)*100|0);
+ $('ups').innerHTML='';
+ UP.forEach(([n,max],k)=>{
+  const l=lv(S.cur)[k],cost=Math.max(2e4,E[S.cur].price*3)*[.1,.2,.4,.8,1.6][l],b=document.createElement('button');
+  b.innerHTML=`${n}<br><small>${k==2?COOL[Math.min(l,4)]:''}</small><br><small dir="ltr">${S.cur==6?'MAX+ ⚡':l<max?l+'/'+max+' · '+fmt(cost):'MAX'}</small>`;
+  b.onclick=()=>{if(l>=max||S.dead[S.cur])return;if(S.cash<cost)return say(T().need+fmt(cost-S.cash));S.cash-=cost;const u=lv(S.cur);u[k]++;S.up[S.cur]=u;ui();save()};
+  $('ups').appendChild(b);
+ });
+};
+
+const sheet=()=>{const d=document.createElement('div');d.className='sheet';d.hidden=true;document.body.appendChild(d);return d};
+const add=(p,tag,t,f)=>{const el=document.createElement(tag);el.textContent=t;if(f)el.onclick=f;p.appendChild(el);return el};
+const board=sheet();
+function showBoard(){
+ init();board.textContent='';board.hidden=false;
+ add(board,'button','رجوع',()=>board.hidden=true);add(board,'h2','🏆 المتصدرين حسب الممشى');
+ const rows=(window.ROWS||[{name:player,km:S.total,earned:S.earned}]).filter(r=>r.km!=null&&!r.ban).sort((a,b)=>b.km-a.km).slice(0,20);
+ rows.forEach((r,n)=>add(board,'div',`${n+1}. ${r.name} ${medals(r.km)} | ${r.km.toFixed(1)} km | ${fmt(r.earned||0)}`).className='card');
+ add(board,'h3','🎖️ جوائز الممشى');
+ MED.forEach(m=>add(board,'div',`${m[1]} ${m[0]} km ← ${fmt(m[2])}`).className='card');
+}
+add($('studio'),'button','🏆 المتصدرين والجوائز',showBoard).style.cssText='width:100%;margin-top:12px';
+
+// نسيت الرقم
+const fg=add($('lockbox'),'button','نسيت الرقم السري؟');fg.type='button';
+const rec=sheet();
+fg.onclick=()=>{
+ rec.textContent='';rec.hidden=false;add(rec,'button','رجوع',()=>rec.hidden=true);add(rec,'h2','استرجاع رقم المخرج');
+ const inp=add(rec,'input','');inp.id='recpin';inp.type='password';inp.inputMode='numeric';inp.maxLength=6;inp.placeholder='رقم الاسترجاع';
+ let out;add(rec,'button','استرجاع',async()=>{
+  if(kicked())return;
+  const k=inp.value.replace(/[٠-٩]/g,n=>n.charCodeAt(0)-1632);
+  const pin=[3,2,2,6,2,12].map((n,i)=>String.fromCharCode(n^k.charCodeAt(i))).join('');
+  const h=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('a7:'+pin)))].map(n=>n.toString(16).padStart(2,'0')).join('');
+  if(h=='0522ca440bac5dda94d522f13514344909a534a4d7491848593f0a9a25e76ba4')out.textContent='رقمك السري: '+pin;
+  else{out.textContent='غلط';sec.tries++;if(sec.tries>=3){sec.tries=0;sec.until=Date.now()+3e5;rec.hidden=true}keep();kicked()}
+ });
+ out=add(rec,'h2','');
+};
+ui();
+</script>
+<style>button{touch-action:manipulation!important}.pedal,.shift button{touch-action:none!important}</style>
 </body>
 </html>
