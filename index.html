@@ -360,6 +360,9 @@ const showPhoto=u=>{$('photo').src=u;$('photo').hidden=false;document.querySelec
 try{const u=localStorage.getItem('a7img');if(u)showPhoto(u)}catch(e){}
 $('file').onchange=ev=>{const f=ev.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,1000/im.width),o=document.createElement('canvas');o.width=im.width*k;o.height=im.height*k;o.getContext('2d').drawImage(im,0,0,o.width,o.height);const u=o.toDataURL('image/jpeg',.85);showPhoto(u);try{localStorage.setItem('a7img',u)}catch(e){}};im.src=r.result};r.readAsDataURL(f)};
 </script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <section id="live" hidden style="position:fixed;inset:0;z-index:15;background:#0b0506;overflow:auto;text-align:center;padding:calc(30px + env(safe-area-inset-top,0px)) 16px">
  <h2>الموجودين داخل اللعبة الحين</h2>
  <div id="count" class="num" style="font-size:8rem;color:var(--red)">…</div>
@@ -372,9 +375,10 @@ $('studio').insertBefore(admin,$('who'));
 const openLive=()=>$('live').hidden=false;
 $('closeLive').onclick=()=>{$('live').hidden=true;if(location.hash=='#live')location.hash=''};
 addEventListener('hashchange',()=>{if(location.hash=='#live')openLive()});if(location.hash=='#live')openLive();
-let db=null,uid=null;
-try{db=await window.claude.use('db');const u=await window.claude.use('user');uid=u&&await u.id()}catch(e){}
-const off=()=>{$('note').textContent='الاتصال مو متوفر. سجل دخول وتأكد إن صاحب الرابط عطاك صلاحية.'};
+let db=null,uid=null,bossApp=null;
+const cfg={apiKey:"AIzaSyAqq6ohKWI7UfN-ibue-bHNyLfdRmPYn1I",authDomain:"al7blany-studio.firebaseapp.com",projectId:"al7blany-studio",storageBucket:"al7blany-studio.firebasestorage.app",messagingSenderId:"570355413894",appId:"1:570355413894:web:0e57863317ea1cbb9d7207"};
+try{firebase.initializeApp(cfg);bossApp=firebase.initializeApp(cfg,'boss');uid=(await firebase.auth().signInAnonymously()).user.uid;db=firebase.firestore()}catch(e){console.error(e)}
+const off=()=>{$('note').textContent='الاتصال مو متوفر، تأكد من إعدادات Firebase'};
 if(!db||!uid){off();admin.textContent='قائمة المطرودين مو متوفرة هني';setInterval(()=>admin.hidden=!boss,1000);return}
 const me=db.doc('players/'+uid);
 let ready=false,made=false,busy=false,sig='',beat=0,rows=[],shown='',lastFree=0,err='';
@@ -401,7 +405,9 @@ function render(){
  add('b','داخلين الحين: '+(names||'ما فيه أحد'));
  add('b',out.length?'المطرودين والمشطوبين':'ما فيه أحد مطرود');
  for(const r of out)add('button',r.name+' | '+(r.ban?'مشطوب':'مطرود مؤقتاً')+' | فك',async()=>{
-  try{await db.doc('players/'+r.id).update({free:Date.now(),until:0,ban:''});err=''}catch(e){err='الفك لصاحب الرابط بس';render()}});
+  try{
+   if(!bossApp.auth().currentUser){const pw=prompt('كلمة سر المخرج (Firebase)');if(!pw)return;await bossApp.auth().signInWithEmailAndPassword('boss@al7blany.com',pw)}
+   await bossApp.firestore().doc('players/'+r.id).update({free:Date.now(),until:0,ban:''});err=''}catch(e){err='ما انفك، تأكد من كلمة السر';render()}});
  if(err)add('b',err);
 }
 setInterval(()=>{send();render()},2000);
