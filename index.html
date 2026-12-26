@@ -56,6 +56,7 @@ canvas{width:100%;display:block;direction:ltr;border-radius:18px;margin:6px 0}
 #recpin,#pin{width:150px;font-size:1.4rem;text-align:center;letter-spacing:.3em;background:#0e0b0c;color:var(--ink);border:1px solid var(--red);border-radius:8px;-webkit-user-select:text;user-select:text}
 #bad{width:100%;text-align:center;color:var(--red)}
 </style>
+<script>window.report=m=>{let d=document.getElementById('errbar');if(!d){d=document.createElement('div');d.id='errbar';d.dir='ltr';d.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:99;background:#b00;color:#fff;font:14px monospace;padding:8px;padding-bottom:90px';d.onclick=()=>d.remove();(document.body||document.documentElement).appendChild(d)}d.textContent='v3 '+m};addEventListener('error',e=>{if(e.message)report(e.message+' @'+e.lineno+':'+e.colno)});addEventListener('unhandledrejection',e=>report('promise: '+(e.reason&&e.reason.message||e.reason)))</script>
 </head>
 <body>
 <section id="hello">
@@ -598,6 +599,32 @@ draw=function(){
 const oldKicked=kicked;
 kicked=function(){const on=oldKicked();if(on&&sec.until-Date.now()>2e9)$('jmsg').textContent=(S.lang=='ar'?'تم حظرك من اللعبة\n':'You are banned\n')+sec.ban;return on};
 ui();
+</script>
+<script>
+// حماية: اللعبة ما توقف، والخطأ يظهر على الشاشة
+function clean(){
+ for(const k of ['km','worn','dead','up'])if(!S[k]||typeof S[k]!='object')S[k]={};
+ S.own=(Array.isArray(S.own)?S.own:[0]).filter(i=>E[i]);
+ if(!E[S.cur])S.cur=0;if(!L[S.lang])S.lang='ar';
+ if(!isFinite(S.cash))S.cash=0;
+ if(!isFinite(v))v=0;if(!isFinite(rpm))rpm=850;if(!isFinite(temp))temp=70;if(!isFinite(gas))gas=0;if(!isFinite(brake))brake=0;
+}
+const safe=(tag,f)=>{try{f()}catch(e){report(tag+': '+e.message)}};
+loop=function(t){
+ if(!playing){running=false;return}
+ requestAnimationFrame(loop);
+ const dt=Math.max(0,Math.min(.05,(t-(last||t))/1000));last=t;
+ clean();
+ safe('step',()=>step(dt));safe('draw',draw);
+ $('cash').textContent=fmt(S.cash);$('prog').value=S.own.includes(5)?1:Math.min(1,S.cash/1e9);
+ if((tick+=dt)>2){tick=0;save()}
+};
+$('g1').onclick=()=>{
+ show('game');clean();last=0;
+ if(!running){running=true;requestAnimationFrame(loop)}
+ safe('sound',sound);safe('ui',ui);
+};
+clean();safe('ui',ui);
 </script>
 </body>
 </html>
