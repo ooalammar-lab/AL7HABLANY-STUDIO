@@ -56,7 +56,7 @@ canvas{width:100%;display:block;direction:ltr;border-radius:18px;margin:6px 0}
 #recpin,#pin{width:150px;font-size:1.4rem;text-align:center;letter-spacing:.3em;background:#0e0b0c;color:var(--ink);border:1px solid var(--red);border-radius:8px;-webkit-user-select:text;user-select:text}
 #bad{width:100%;text-align:center;color:var(--red)}
 </style>
-<script>window.report=m=>{let d=document.getElementById('errbar');if(!d){d=document.createElement('div');d.id='errbar';d.dir='ltr';d.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:99;background:#b00;color:#fff;font:14px monospace;padding:8px;padding-bottom:90px';d.onclick=()=>d.remove();(document.body||document.documentElement).appendChild(d)}d.textContent='v3 '+m};addEventListener('error',e=>{if(e.message)report(e.message+' @'+e.lineno+':'+e.colno)});addEventListener('unhandledrejection',e=>report('promise: '+(e.reason&&e.reason.message||e.reason)))</script>
+<script>window.report=m=>{let d=document.getElementById('errbar');if(!d){d=document.createElement('div');d.id='errbar';d.dir='ltr';d.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:99;background:#b00;color:#fff;font:14px monospace;padding:8px;padding-bottom:90px';d.onclick=()=>d.remove();(document.body||document.documentElement).appendChild(d)}d.textContent='v4 '+m};addEventListener('error',e=>{if(e.message)report(e.message+' @'+e.lineno+':'+e.colno)});addEventListener('unhandledrejection',e=>report('promise: '+(e.reason&&e.reason.message||e.reason)))</script>
 </head>
 <body>
 <section id="hello">
@@ -259,14 +259,7 @@ function ui(){
  $('home').textContent=boss?(ar?'خروج المخرج':'Exit director'):(ar?'رجوع للترحيب':'Back to welcome');
  $('clutch').style.display=S.mode==1?'':'none';$('up').disabled=$('down').disabled=!S.mode;
  $('eng').textContent=(boss?BOSS:player)+' | '+t.n[S.cur];$('who').textContent=boss?BOSS:player;$('name').placeholder=S.lang=='ar'?'اكتب اسمك':'Your name';
- $('ups').innerHTML='';
- const lv=S.cur==6?[3,3,3,3]:(S.up[S.cur]||[0,0,0,0]),base=[2e4,3e5,5e6,8e7,1e9,2e9,0][S.cur];
- (S.lang=='ar'?['🔧 المكينة','⚙️ علبة التروس','❄️ التبريد','🛞 التواير']:['🔧 Engine','⚙️ Gearbox','❄️ Cooling','🛞 Tires']).forEach((n,k)=>{
-  const b=document.createElement('button'),l=lv[k],cost=base*[.15,.3,.6][l];
-  b.innerHTML=`${n}<br><span dir="ltr">${'■'.repeat(l)+'□'.repeat(3-l)}</span><br><small dir="ltr">${l<3?fmt(cost):'MAX'}</small>`;
-  b.onclick=()=>{if(l>=3||S.dead[S.cur])return;if(S.cash<cost)return say(t.need+fmt(cost-S.cash));S.cash-=cost;const u=lv.slice();u[k]++;S.up[S.cur]=u;ui();save()};
-  $('ups').appendChild(b);
- });$('shop').innerHTML='';
+ $('shop').innerHTML='';
  E.forEach((e,i)=>{
   if(i==6&&!boss)return;
   const b=document.createElement('button'),own=S.own.includes(i);
@@ -364,22 +357,15 @@ $('file').onchange=ev=>{const f=ev.target.files[0];if(!f)return;const r=new File
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<section id="live" hidden style="position:fixed;inset:0;z-index:15;background:#0b0506;overflow:auto;text-align:center;padding:calc(30px + env(safe-area-inset-top,0px)) 16px">
- <h2>الموجودين داخل اللعبة الحين</h2>
- <div id="count" class="num" style="font-size:8rem;color:var(--red)">…</div>
- <p id="note"></p><button id="closeLive">رجوع</button>
-</section>
 <script>
 (async()=>{
 const admin=document.createElement('div');admin.hidden=true;admin.style.cssText='margin:16px 0;display:grid;gap:8px';
 $('studio').insertBefore(admin,$('who'));
-const openLive=()=>$('live').hidden=false;
-$('closeLive').onclick=()=>{$('live').hidden=true;if(location.hash=='#live')location.hash=''};
-addEventListener('hashchange',()=>{if(location.hash=='#live')openLive()});if(location.hash=='#live')openLive();
 let db=null,uid=null,bossApp=null;
 const cfg={apiKey:"AIzaSyAqq6ohKWI7UfN-ibue-bHNyLfdRmPYn1I",authDomain:"al7blany-studio.firebaseapp.com",projectId:"al7blany-studio",storageBucket:"al7blany-studio.firebasestorage.app",messagingSenderId:"570355413894",appId:"1:570355413894:web:0e57863317ea1cbb9d7207"};
 try{firebase.initializeApp(cfg);bossApp=firebase.initializeApp(cfg,'boss');uid=(await firebase.auth().signInAnonymously()).user.uid;db=firebase.firestore()}catch(e){console.error(e)}
-const off=()=>{$('note').textContent='الاتصال مو متوفر، تأكد من إعدادات Firebase'};
+const online=document.createElement('div');online.className='card';online.style.textAlign='center';admin.appendChild(online);
+const off=()=>{online.textContent='الاتصال مو متوفر، تأكد من إعدادات Firebase'};
 if(!db||!uid){off();admin.textContent='قائمة المطرودين مو متوفرة هني';setInterval(()=>admin.hidden=!boss,1000);return}
 const me=db.doc('players/'+uid);
 let ready=false,made=false,busy=false,sig='',beat=0,rows=[],shown='',lastFree=0,err='';
@@ -394,11 +380,24 @@ async function send(){
  try{await me.set(data,{merge:true});made=true;sig=s;beat=now}catch(e){beat=now;sig=s;off()}
  busy=false;
 }
-let panel=null,listBox,info,pwBox,note2;
+let panel=null,listBox,info,pwBox,note2,ctlOk=false,gate=null,ctlTries=0,ctlWait=0;
+function askCode(){
+ if(!gate){gate=document.createElement('form');gate.className='sheet';document.body.appendChild(gate);
+  gate.innerHTML='<h3>رقم صفحة التحكم</h3><input id="recpin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" style="justify-self:center"><button>دخول</button><button type="button">رجوع</button><b></b>';
+  const inp=gate.querySelector('input'),out=gate.querySelector('b');
+  gate.querySelectorAll('button')[1].onclick=()=>gate.hidden=true;
+  gate.onsubmit=async e=>{e.preventDefault();
+   if(Date.now()<ctlWait)return out.textContent='انتظر دقيقة';
+   const k=inp.value.replace(/[٠-٩]/g,n=>n.charCodeAt(0)-1632);inp.value='';
+   const h=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('a7:'+k)))].map(n=>n.toString(16).padStart(2,'0')).join('');
+   if(h!='8b077e5590324565d17893ade5a865589a016ff64b916f5b6b079e90f5cb95be'){if(++ctlTries>=3){ctlTries=0;ctlWait=Date.now()+6e4}return out.textContent='الرقم غلط'}
+   ctlTries=0;ctlOk=true;out.textContent='';gate.hidden=true;panel.hidden=false;shown=null;render()};
+ }
+ gate.hidden=false;
+}
 function buildPanel(){
  const mk=(p,tag,t,f)=>{const el=document.createElement(tag);el.textContent=t||'';if(f)el.onclick=f;p.appendChild(el);return el};
- mk(admin,'button','🛠️ التحكم باللاعبين',()=>{panel.hidden=false;shown=null;render()});
- mk(admin,'button','📊 الموجودين الحين',openLive);
+ mk(admin,'button','🛠️ التحكم باللاعبين',()=>{if(ctlOk){panel.hidden=false;shown=null;render()}else askCode()});
  panel=mk(document.body,'div');panel.className='sheet';panel.hidden=true;
  mk(panel,'button','رجوع',()=>panel.hidden=true);info=mk(panel,'h3');
  pwBox=mk(panel,'input');pwBox.type='password';pwBox.id='recpin';pwBox.placeholder='كلمة سر boss (Firebase)';pwBox.style.cssText='width:100%;letter-spacing:0;font-size:1rem';
@@ -415,10 +414,10 @@ async function command(r,until,ban){
 function render(){
  window.ROWS=rows;if(!panel)buildPanel();
  const now=Date.now(),on=rows.filter(r=>now-r.seen<75000&&!(r.until>now)),names=on.map(r=>r.name).join('، ');
- $('count').textContent=on.length;$('note').textContent=boss?names:'';
- admin.hidden=!boss;if(!boss){panel.hidden=true;return}
+ online.textContent='🟢 داخلين الحين: '+on.length+(names?' — '+names:'');
+ admin.hidden=!boss;if(!boss){panel.hidden=true;ctlOk=false;if(gate)gate.hidden=true;return}
  if(panel.hidden)return;
- info.textContent='داخلين الحين ('+on.length+'): '+(names||'ما فيه أحد');
+ info.textContent='التحكم باللاعبين';
  const list=rows.filter(r=>r.id!=uid),key=JSON.stringify(list.map(r=>[r.id,r.name,r.until>now,!!r.ban]));
  if(key==shown)return;shown=key;listBox.textContent='';
  const mk=(p,tag,t,f)=>{const el=document.createElement(tag);el.textContent=t||'';if(f)el.onclick=f;p.appendChild(el);return el};
@@ -511,9 +510,10 @@ ui=function(){
  const order=E.map((e,i)=>i).filter(i=>boss||i!=6);
  [...$('shop').children].forEach((b,k)=>b.style.order=order[k]==6?99:Math.log10(E[order[k]].price+10)*100|0);
  $('ups').innerHTML='';
- UP.forEach(([n,max],k)=>{
+ UP.forEach(([ar,max],k)=>{
+  const n=S.lang=='ar'?ar:['🔧 Engine','⚙️ Gearbox','❄️ Cooling','🛞 Tires','🛑 Brakes','🚀 Acceleration'][k];
   const l=lv(S.cur)[k],cost=Math.max(2e4,E[S.cur].price*3)*[.1,.2,.4,.8,1.6][l],b=document.createElement('button');
-  b.innerHTML=`${n}<br><small>${k==2?COOL[Math.min(l,4)]:''}</small><br><small dir="ltr">${S.cur==6?'MAX+ ⚡':l<max?l+'/'+max+' · '+fmt(cost):'MAX'}</small>`;
+  b.innerHTML=`${n}<br><small>${k==2?(S.lang=='ar'?COOL:['Air','Aluminium radiator','Oil cooler','Liquid','Nitrogen'])[Math.min(l,4)]:''}</small><br><small dir="ltr">${S.cur==6?'MAX+ ⚡':l<max?l+'/'+max+' · '+fmt(cost):'MAX'}</small>`;
   b.onclick=()=>{if(l>=max||S.dead[S.cur])return;if(S.cash<cost)return say(T().need+fmt(cost-S.cash));S.cash-=cost;const u=lv(S.cur);u[k]++;S.up[S.cur]=u;ui();save()};
   $('ups').appendChild(b);
  });
@@ -625,6 +625,7 @@ $('g1').onclick=()=>{
  safe('sound',sound);safe('ui',ui);
 };
 clean();safe('ui',ui);
+addEventListener('visibilitychange',()=>{gas=brake=clutch=0;if(!ac)return;if(document.hidden)ac.suspend();else if(playing)ac.resume()});
 </script>
 </body>
 </html>
